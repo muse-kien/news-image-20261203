@@ -2,9 +2,10 @@
 //
 // The entry image is pre-rendered and shipped in this repository as
 // entry.png. It was drawn by tools/render.py in the same session that
-// built this entry: a broadsheet front page summing up the verified world
-// news of Thursday 3 December 2026 (Kyiv drone strike, Mauritania boat
-// disaster, Kim Jong Un's state visit to China).
+// built this entry: a broadsheet front page for Thursday 3 December 2026
+// (Kyiv drone attack damages the German embassy, Mauritania boat disaster
+// with a disputed toll, Kim Jong Un's final day of his state visit to
+// China).
 //
 // This program copies entry.png to $MAKEFUN_OUTPUT_DIR/entry.png and, before
 // writing, re-validates the file itself: PNG signature, every chunk's CRC,

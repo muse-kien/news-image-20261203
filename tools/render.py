@@ -2,13 +2,19 @@
 """Draw the news-image-20261203 front page (1024 x 1024 PNG).
 
 Build-time tool only. It renders the whole broadsheet digest with Pillow
-from the three verified 3 December 2026 stories:
+from the three verified stories for the Thursday 3 December 2026 edition:
 
-  1. Kyiv — a Russian drone strike hits the area of the German embassy
-     (8 killed in Kyiv, 24 across Ukraine).
-  2. Mauritania — a migrant boat from Senegal capsizes off Nouadhibou
-     (224 feared dead, 395 aboard, 171 survived).
-  3. China — Kim Jong Un's state visit ends (1-3 Dec, first in 44 years).
+  1. Kyiv — a Russian drone came down beside the German embassy (2 Dec),
+     shattering windows and damaging the facade; at least 8 killed in
+     Kyiv, at least 24 across Ukraine.
+  2. Mauritania — a migrant boat from Bargny, Senegal, bound for the
+     Canary Islands: a local official told BBC 395 were aboard and 171
+     survived (224 feared dead); IOM says more than 100 are feared dead
+     and the toll is still being verified. The story leads the 3 Dec
+     feeds via BBC's 3 Dec follow-up on the confusion over the toll.
+  3. China — Kim Jong Un enters the final day of his state visit on
+     3 Dec (1-3 Dec, first state visit by a North Korean leader to
+     China in 44 years, since Kim Il Sung in 1982).
 
 Every pictogram is flat vector geometry drawn by this script: no photos,
 no clip art, no copied artwork. Output is deterministic by construction:
@@ -34,7 +40,6 @@ SHADOW = (212, 203, 184)   # #D4CBB8 hard offset print shadow
 INK = (22, 22, 20)         # #161614 primary ink
 BODY = (54, 52, 47)        # #36342F fact-line ink
 MUTED = (94, 90, 82)       # #5E5A52 footer / metadata ink
-GUIDE = (200, 191, 174)    # #C8BFAE pictogram guide lines
 LIGHT = (250, 247, 240)    # #FAF7F0 reversed text / paper cutouts
 CRIMSON = (179, 45, 36)    # #B32D24 zone 1 accent
 SLATE = (31, 78, 115)      # #1F4E73 zone 2 accent
@@ -72,17 +77,6 @@ def star(cx, cy, outer, inner, points=5, tilt=-90.0):
         verts.append((cx + radius * math.cos(angle),
                       cy + radius * math.sin(angle)))
     return verts
-
-
-def rotated_rect(cx, cy, w, h, degrees):
-    """Corners of a rectangle rotated by `degrees` around its centre."""
-    a = math.radians(degrees)
-    ca, sa = math.cos(a), math.sin(a)
-    corners = []
-    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        dx, dy = sx * w / 2.0, sy * h / 2.0
-        corners.append((cx + dx * ca - dy * sa, cy + dx * sa + dy * ca))
-    return corners
 
 
 def measure(font, text):
@@ -152,56 +146,59 @@ class Page:
         return y
 
     # ------------------------------------------------------------- pictograms
-    def hero_globe_and_accord(self):
-        """Globe + diplomatic accord sheet with a crimson seal.
+    def hero_damaged_embassy(self):
+        """Damaged embassy facade with cracked windows + drone above.
 
-        Plate x580..968, y184..524; safe area centre (774, 354).
+        Plate x580..968, y184..524; the facade is the dominant silhouette
+        (a drone attack that damaged a diplomatic building, not a treaty).
         """
         d = self.d
-        cx, cy, r = 774, 354, 112
-        # Hard offset print shadow, then the globe disc itself.
-        d.ellipse([cx - r + 5, cy - r + 5, cx + r + 5, cy + r + 5], fill=SHADOW)
-        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=LIGHT,
+        # Hard offset print shadow, then the facade block itself.
+        d.rectangle([645, 315, 913, 505], fill=SHADOW)
+        d.rectangle([640, 310, 908, 500], fill=LIGHT, outline=INK, width=4)
+        # Pediment triangle + cornice band across the top of the facade.
+        d.polygon([(640, 310), (908, 310), (774, 272)], fill=LIGHT,
                   outline=INK, width=4)
-        # Latitude arcs: chords across the disc, bulging 24 px.
-        for dy in (-56, 0, 56):
-            half = int(math.sqrt(r * r - dy * dy))
-            d.arc([cx - half, cy + dy - 24, cx + half, cy + dy + 24],
-                  start=30, end=150, fill=GUIDE, width=2)
-        # Meridian arcs: tall ellipses clipped by the disc edge.
-        for rx in (36, 74):
-            d.ellipse([cx - rx, cy - r, cx + rx, cy + r],
-                      outline=GUIDE, width=2)
-        # Crimson map pin on the globe's upper-left quadrant.
-        px, py = 700, 252
-        d.polygon([(px - 9, py + 12), (px + 9, py + 12), (px, py + 30)],
-                  fill=CRIMSON)
-        d.ellipse([px - 16, py - 16, px + 16, py + 16], fill=CRIMSON,
-                  outline=INK, width=3)
-        d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=LIGHT)
-        # Accord sheet, tilted -6 degrees, overlapping the globe's lower right.
-        # All sheet-local points go through one transform so bars, seal and
-        # sheet edges share the same rotation.
-        def sheet_point(lx, ly):
-            a = math.radians(-6)
-            ca, sa = math.cos(a), math.sin(a)
-            return (818 + lx * ca - ly * sa, 388 + lx * sa + ly * ca)
-
-        sheet = rotated_rect(818, 388, 128, 156, -6)
-        d.polygon(sheet, fill=LIGHT, outline=INK, width=4)
-        # Three clause bars across the sheet's upper half (local y -42..6).
-        for off in (-42, -18, 6):
-            d.line([sheet_point(-44, off), sheet_point(44, off)],
-                   fill=INK, width=6)
-        # Crimson seal with ribbon tails and an ochre star, bottom of sheet.
-        sx, sy = sheet_point(20, 48)
-        d.polygon([(sx - 14, sy + 12), (sx - 4, sy + 12), (sx - 9, sy + 32)],
-                  fill=CRIMSON, outline=INK)
-        d.polygon([(sx + 4, sy + 12), (sx + 14, sy + 12), (sx + 9, sy + 32)],
-                  fill=CRIMSON, outline=INK)
-        d.ellipse([sx - 24, sy - 24, sx + 24, sy + 24], fill=CRIMSON,
-                  outline=INK, width=4)
-        d.polygon(star(sx, sy, 13, 5.5), fill=OCHRE, outline=INK)
+        d.rectangle([632, 306, 916, 314], fill=CRIMSON, outline=INK, width=3)
+        # Ochre blast burst at the pediment's right corner: the explosion
+        # beside the building.
+        d.polygon(star(892, 296, 24, 10), fill=OCHRE, outline=INK, width=2)
+        # Windows: two rows of three, paper-dark with ink cracks. The
+        # top-left and top-right panes are shattered; the rest are intact.
+        windows = [(662, 330, 706, 372), (752, 330, 796, 372),
+                   (842, 330, 886, 372), (662, 392, 706, 434),
+                   (842, 392, 886, 434)]
+        for (x0, y0, x1, y1) in windows:
+            d.rectangle([x0, y0, x1, y1], fill=PLATE, outline=INK, width=3)
+        # Shattered panes: jagged crack polylines across the glass.
+        d.line([(662, 330), (684, 351), (672, 372)], fill=INK, width=3,
+               joint="curve")
+        d.line([(706, 330), (684, 351), (700, 372)], fill=INK, width=3,
+               joint="curve")
+        d.line([(842, 330), (864, 351), (886, 372)], fill=INK, width=3,
+               joint="curve")
+        d.line([(886, 330), (864, 351), (842, 372)], fill=INK, width=3,
+               joint="curve")
+        # Central doorway, arched, paper white.
+        d.rectangle([752, 440, 796, 500], fill=LIGHT)
+        d.pieslice([752, 414, 796, 440], start=180, end=360, fill=LIGHT)
+        d.arc([752, 414, 796, 440], start=180, end=360, fill=INK, width=3)
+        d.line([752, 440, 752, 500], fill=INK, width=3)
+        d.line([796, 440, 796, 500], fill=INK, width=3)
+        # Ground line + fallen debris triangles at the foot of the facade.
+        d.line([600, 500, 948, 500], fill=INK, width=3)
+        d.polygon([(660, 500), (676, 500), (668, 488)], fill=INK)
+        d.polygon([(860, 500), (878, 500), (869, 486)], fill=INK)
+        # Quadcopter drone above the facade: ink body, crimson rotor
+        # discs, ochre camera dot, thin landing legs.
+        d.line([716, 238, 736, 238], fill=INK, width=4)
+        d.line([812, 238, 832, 238], fill=INK, width=4)
+        d.ellipse([700, 232, 732, 244], fill=CRIMSON, outline=INK, width=2)
+        d.ellipse([816, 232, 848, 244], fill=CRIMSON, outline=INK, width=2)
+        d.rounded_rectangle([736, 228, 812, 252], radius=8, fill=INK)
+        d.ellipse([768, 236, 780, 248], fill=OCHRE, outline=LIGHT, width=2)
+        d.line([748, 252, 742, 264], fill=INK, width=3)
+        d.line([800, 252, 806, 264], fill=INK, width=3)
 
     def boat_on_waves(self):
         """Wooden migrant boat on swell + ochre lifebuoy.
@@ -273,18 +270,18 @@ class Page:
         d.rectangle([LEFT, 160, 40, 548], fill=CRIMSON)
         self.pill(60, 184, "EUROPE \u00b7 WAR", CRIMSON)
         lines = wrap_lines(self.fonts["hero"],
-                           "Russian drone hits German embassy in Kyiv",
+                           "Drone attack damages German embassy in Kyiv",
                            496, 3, "hero headline")
         self.text_block(60, 228, lines, "hero", INK, 52)
         d.rectangle([60, 398, 148, 400], fill=CRIMSON)
         fact = wrap_lines(
             self.fonts["hero_fact"],
-            "8 killed in Kyiv, 24 across Ukraine. Embassy staff unhurt; "
-            "Berlin vows support.",
+            "At least 8 killed in Kyiv, at least 24 across Ukraine, "
+            "2 Dec. Staff unhurt; Berlin vows support.",
             496, 3, "hero fact line")
         self.text_block(60, 414, fact, "hero_fact", BODY, 31)
         d.rectangle([580, 184, 968, 524], fill=PLATE, outline=INK, width=2)
-        self.hero_globe_and_accord()
+        self.hero_damaged_embassy()
 
     def support_card(self, card_x, accent, kicker_label, pictogram,
                      headline, fact):
@@ -309,7 +306,7 @@ class Page:
     def footer(self):
         d = self.d
         d.rectangle([LEFT, 948, RIGHT, 950], fill=INK)
-        d.text((48, 970), "SOURCES: VERIFIED WIRE REPORTS \u00b7 3 DEC 2026",
+        d.text((48, 970), "SOURCES: CITED REPORTS \u00b7 3 DEC 2026",
                font=self.fonts["footer"], fill=MUTED, anchor="lm")
         d.text((976, 970), "NEWS-IMAGE-20261203", font=self.fonts["mono"],
                fill=MUTED, anchor="rm")
@@ -322,13 +319,13 @@ class Page:
         self.support_card(32, SLATE, "AFRICA \u00b7 MIGRATION",
                           self.boat_on_waves,
                           "224 feared dead off Mauritania",
-                          "395 aboard \u00b7 171 survived \u00b7 bound for "
-                          "the Canary Islands")
+                          "100+ feared dead (IOM) \u00b7 224, official "
+                          "says \u00b7 3 Dec update")
         self.support_card(524, FOREST, "ASIA \u00b7 DIPLOMACY",
                           self.beijing_gate,
-                          "Kim\u2019s state visit to China ends",
-                          "1\u20133 Dec \u00b7 first state visit in 44 years "
-                          "\u00b7 Beijing\u2013Tianjin")
+                          "Kim enters final day of China visit",
+                          "3 Dec \u00b7 first NK state visit in 44 yrs "
+                          "(since 1982)")
         # Vertical rule in the centre gutter between the two cards.
         self.d.rectangle([511, 568, 513, 936], fill=INK)
         self.footer()
