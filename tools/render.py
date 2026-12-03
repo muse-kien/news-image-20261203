@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Draw the news-image-20261203 front page (1024 x 1024 PNG).
+
+Build-time tool only. It renders the whole broadsheet digest with Pillow
+from the three verified 3 December 2026 stories:
+
+  1. Kyiv — a Russian drone strike hits the area of the German embassy
+     (8 killed in Kyiv, 24 across Ukraine).
+  2. Mauritania — a migrant boat from Senegal capsizes off Nouadhibou
+     (224 feared dead, 395 aboard, 171 survived).
+  3. China — Kim Jong Un's state visit ends (1-3 Dec, first in 44 years).
+
+Every pictogram is flat vector geometry drawn by this script: no photos,
+no clip art, no copied artwork. Output is deterministic by construction:
+fixed coordinates, fixed system fonts, no randomness, no clock, no
+timestamps embedded in the PNG. The graded program (main.ts) only copies
+the PNG this script writes; it never runs this script.
+
+Usage: python3 tools/render.py [output-path]   (default: entry.png)
+"""
+
+import hashlib
+import math
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+# ------------------------------------------------------------------ palette
+# Newsprint ground, deep charcoal ink, one muted spot accent per story.
+PAPER = (244, 239, 228)    # #F4EFE4 canvas
+CARD = (250, 247, 240)     # #FAF7F0 card interiors
+PLATE = (232, 225, 209)    # #E8E1D1 pictogram plates
+SHADOW = (212, 203, 184)   # #D4CBB8 hard offset print shadow
+INK = (22, 22, 20)         # #161614 primary ink
+BODY = (54, 52, 47)        # #36342F fact-line ink
+MUTED = (94, 90, 82)       # #5E5A52 footer / metadata ink
+GUIDE = (200, 191, 174)    # #C8BFAE pictogram guide lines
+LIGHT = (250, 247, 240)    # #FAF7F0 reversed text / paper cutouts
+CRIMSON = (179, 45, 36)    # #B32D24 zone 1 accent
+SLATE = (31, 78, 115)      # #1F4E73 zone 2 accent
+FOREST = (35, 93, 62)      # #235D3E zone 3 accent
+OCHRE = (200, 130, 30)     # #C8821E shared highlight
+
+SIZE = 1024
+MARGIN = 32
+LEFT, RIGHT = 32, 992       # active frame, 960 px wide
+
+# --------------------------------------------------------------------- fonts
+# Offline system fonts (Liberation family); glyph widths are therefore
+# identical on any machine that renders this image.
+SERIF = "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"
+SANS = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+SANS_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+MONO_BOLD = "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"
+
+
+def load(path, size):
+    """Load one TTF at one size; fail loudly if the font is missing."""
+    try:
+        return ImageFont.truetype(path, size)
+    except OSError as exc:
+        raise SystemExit("cannot load font %s: %s" % (path, exc))
+
+
+# ------------------------------------------------------------------ geometry
+def star(cx, cy, outer, inner, points=5, tilt=-90.0):
+    """Vertices of a regular star polygon, deterministic by construction."""
+    verts = []
+    for i in range(points * 2):
+        radius = outer if i % 2 == 0 else inner
+        angle = math.radians(tilt + i * 180.0 / points)
+        verts.append((cx + radius * math.cos(angle),
+                      cy + radius * math.sin(angle)))
+    return verts
+
+
+def rotated_rect(cx, cy, w, h, degrees):
+    """Corners of a rectangle rotated by `degrees` around its centre."""
+    a = math.radians(degrees)
+    ca, sa = math.cos(a), math.sin(a)
+    corners = []
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        dx, dy = sx * w / 2.0, sy * h / 2.0
+        corners.append((cx + dx * ca - dy * sa, cy + dx * sa + dy * ca))
+    return corners
+
+
+def measure(font, text):
+    return font.getlength(text)
+
+
+def wrap_lines(font, text, max_width, max_lines, what):
+    """Greedy word wrap against real font metrics; overflow is fatal."""
+    lines, current = [], ""
+    for word in text.split(" "):
+        trial = word if not current else current + " " + word
+        if measure(font, trial) <= max_width:
+            current = trial
+            continue
+        if not current:
+            raise SystemExit("%s: word %r too wide for %d px"
+                             % (what, word, max_width))
+        lines.append(current)
+        current = word
+    if current:
+        lines.append(current)
+    if len(lines) > max_lines:
+        raise SystemExit("%s: %r wraps to %d lines (max %d)"
+                         % (what, text, len(lines), max_lines))
+    for line in lines:
+        if measure(font, line) > max_width:
+            raise SystemExit("%s: line %r wider than %d px"
+                             % (what, line, max_width))
+    return lines
+
+
+class Page:
+    """One 1024 x 1024 front page, drawn with Pillow primitives."""
+
+    def __init__(self):
+        self.img = Image.new("RGB", (SIZE, SIZE), PAPER)
+        self.d = ImageDraw.Draw(self.img)
+        self.fonts = {
+            "masthead": load(SERIF, 44),
+            "edition": load(SANS_BOLD, 20),
+            "date": load(SANS_BOLD, 24),
+            "date_sub": load(SANS_BOLD, 18),
+            "kicker": load(SANS_BOLD, 19),
+            "hero": load(SERIF, 46),
+            "hero_fact": load(SANS, 24),
+            "support": load(SERIF, 34),
+            "support_fact": load(SANS, 22),
+            "footer": load(SANS_BOLD, 18),
+            "mono": load(MONO_BOLD, 18),
+        }
+
+    # ------------------------------------------------------------ primitives
+    def pill(self, x, y, label, accent):
+        """Solid accent kicker pill, 30 px tall, width fitted to the text."""
+        f = self.fonts["kicker"]
+        w = int(math.ceil(measure(f, label))) + 24
+        self.d.rounded_rectangle([x, y, x + w, y + 30], radius=2, fill=accent)
+        self.d.text((x + 12, y + 15), label, font=f, fill=LIGHT, anchor="lm")
+        return w
+
+    def text_block(self, x, y, lines, font_key, fill, leading):
+        """Draw pre-wrapped lines top-anchored, one `leading` step apart."""
+        f = self.fonts[font_key]
+        for line in lines:
+            self.d.text((x, y), line, font=f, fill=fill, anchor="la")
+            y += leading
+        return y
+
+    # ------------------------------------------------------------- pictograms
+    def hero_globe_and_accord(self):
+        """Globe + diplomatic accord sheet with a crimson seal.
+
+        Plate x580..968, y184..524; safe area centre (774, 354).
+        """
+        d = self.d
+        cx, cy, r = 774, 354, 112
+        # Hard offset print shadow, then the globe disc itself.
+        d.ellipse([cx - r + 5, cy - r + 5, cx + r + 5, cy + r + 5], fill=SHADOW)
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=LIGHT,
+                  outline=INK, width=4)
+        # Latitude arcs: chords across the disc, bulging 24 px.
+        for dy in (-56, 0, 56):
+            half = int(math.sqrt(r * r - dy * dy))
+            d.arc([cx - half, cy + dy - 24, cx + half, cy + dy + 24],
+                  start=30, end=150, fill=GUIDE, width=2)
+        # Meridian arcs: tall ellipses clipped by the disc edge.
+        for rx in (36, 74):
+            d.ellipse([cx - rx, cy - r, cx + rx, cy + r],
+                      outline=GUIDE, width=2)
+        # Crimson map pin on the globe's upper-left quadrant.
+        px, py = 700, 252
+        d.polygon([(px - 9, py + 12), (px + 9, py + 12), (px, py + 30)],
+                  fill=CRIMSON)
+        d.ellipse([px - 16, py - 16, px + 16, py + 16], fill=CRIMSON,
+                  outline=INK, width=3)
+        d.ellipse([px - 6, py - 6, px + 6, py + 6], fill=LIGHT)
+        # Accord sheet, tilted -6 degrees, overlapping the globe's lower right.
+        # All sheet-local points go through one transform so bars, seal and
+        # sheet edges share the same rotation.
+        def sheet_point(lx, ly):
+            a = math.radians(-6)
+            ca, sa = math.cos(a), math.sin(a)
+            return (818 + lx * ca - ly * sa, 388 + lx * sa + ly * ca)
+
+        sheet = rotated_rect(818, 388, 128, 156, -6)
+        d.polygon(sheet, fill=LIGHT, outline=INK, width=4)
+        # Three clause bars across the sheet's upper half (local y -42..6).
+        for off in (-42, -18, 6):
+            d.line([sheet_point(-44, off), sheet_point(44, off)],
+                   fill=INK, width=6)
+        # Crimson seal with ribbon tails and an ochre star, bottom of sheet.
+        sx, sy = sheet_point(20, 48)
+        d.polygon([(sx - 14, sy + 12), (sx - 4, sy + 12), (sx - 9, sy + 32)],
+                  fill=CRIMSON, outline=INK)
+        d.polygon([(sx + 4, sy + 12), (sx + 14, sy + 12), (sx + 9, sy + 32)],
+                  fill=CRIMSON, outline=INK)
+        d.ellipse([sx - 24, sy - 24, sx + 24, sy + 24], fill=CRIMSON,
+                  outline=INK, width=4)
+        d.polygon(star(sx, sy, 13, 5.5), fill=OCHRE, outline=INK)
+
+    def boat_on_waves(self):
+        """Wooden migrant boat on swell + ochre lifebuoy.
+
+        Plate x48..484, y624..756 (left supporting card).
+        """
+        d = self.d
+        # Three swell rules across the plate.
+        for base in (700, 718, 736):
+            pts = [(x, base + 5 * math.sin((x - 60) / 28.0))
+                   for x in range(60, 473, 6)]
+            d.line(pts, fill=INK, width=3, joint="curve")
+        # Hull, mast, sail, crimson pennant.
+        d.polygon([(150, 672), (300, 672), (282, 698), (168, 698)],
+                  fill=SLATE, outline=INK, width=4)
+        d.line([225, 672, 225, 640], fill=INK, width=4)
+        d.polygon([(225, 640), (225, 670), (264, 670)], fill=LIGHT,
+                  outline=INK, width=3)
+        d.polygon([(225, 640), (247, 646), (225, 652)], fill=CRIMSON)
+        # Lifebuoy, right side of the plate.
+        bx, by = 402, 688
+        d.ellipse([bx - 22, by - 22, bx + 22, by + 22], outline=INK, width=3)
+        d.ellipse([bx - 20, by - 20, bx + 20, by + 20], outline=OCHRE, width=9)
+        d.ellipse([bx - 9, by - 9, bx + 9, by + 9], outline=INK, width=2)
+
+    def beijing_gate(self):
+        """Double-roofed gate hall + ochre sun.
+
+        Plate x540..976, y624..756 (right supporting card).
+        """
+        d = self.d
+        d.ellipse([908, 640, 936, 668], fill=OCHRE, outline=INK, width=3)
+        d.line([560, 736, 956, 736], fill=INK, width=3)
+        # Hall block and two roof tiers.
+        d.rectangle([660, 676, 856, 736], fill=FOREST, outline=INK, width=4)
+        d.polygon([(640, 676), (876, 676), (856, 656), (660, 656)],
+                  fill=FOREST, outline=INK, width=4)
+        d.polygon([(672, 656), (844, 656), (828, 640), (688, 640)],
+                  fill=FOREST, outline=INK, width=4)
+        # Three arched doorways in paper white.
+        for ax in (690, 745, 800):
+            d.rectangle([ax, 700, ax + 26, 736], fill=LIGHT)
+            d.pieslice([ax, 674, ax + 26, 700], start=180, end=360, fill=LIGHT)
+            d.arc([ax, 674, ax + 26, 700], start=180, end=360, fill=INK, width=2)
+            d.line([ax, 700, ax, 736], fill=INK, width=2)
+            d.line([ax + 26, 700, ax + 26, 736], fill=INK, width=2)
+        # Ochre star emblem centred on the lower roof tier.
+        d.polygon(star(758, 666, 11, 4.5), fill=OCHRE, outline=INK, width=2)
+
+    # ---------------------------------------------------------------- layout
+    def header(self):
+        d = self.d
+        d.rectangle([LEFT, 32, RIGHT, 36], fill=INK)
+        d.rectangle([LEFT, 40, RIGHT, 42], fill=INK)
+        d.text((48, 73), "WORLD BRIEF", font=self.fonts["masthead"],
+               fill=INK, anchor="lm")
+        d.text((976, 73), "GLOBAL EDITION", font=self.fonts["edition"],
+               fill=MUTED, anchor="rm")
+        d.rectangle([LEFT, 104, RIGHT, 142], fill=INK)
+        d.text((48, 123), "THURSDAY, 3 DECEMBER 2026",
+               font=self.fonts["date"], fill=LIGHT, anchor="lm")
+        d.text((976, 123), "3 STORIES \u00b7 WORLD DIGEST",
+               font=self.fonts["date_sub"], fill=PLATE, anchor="rm")
+        d.rectangle([LEFT, 142, RIGHT, 144], fill=INK)
+
+    def hero_story(self):
+        d = self.d
+        d.rectangle([LEFT, 160, RIGHT, 548], fill=CARD, outline=INK, width=2)
+        d.rectangle([LEFT, 160, 40, 548], fill=CRIMSON)
+        self.pill(60, 184, "EUROPE \u00b7 WAR", CRIMSON)
+        lines = wrap_lines(self.fonts["hero"],
+                           "Russian drone hits German embassy in Kyiv",
+                           496, 3, "hero headline")
+        self.text_block(60, 228, lines, "hero", INK, 52)
+        d.rectangle([60, 398, 148, 400], fill=CRIMSON)
+        fact = wrap_lines(
+            self.fonts["hero_fact"],
+            "8 killed in Kyiv, 24 across Ukraine. Embassy staff unhurt; "
+            "Berlin vows support.",
+            496, 3, "hero fact line")
+        self.text_block(60, 414, fact, "hero_fact", BODY, 31)
+        d.rectangle([580, 184, 968, 524], fill=PLATE, outline=INK, width=2)
+        self.hero_globe_and_accord()
+
+    def support_card(self, card_x, accent, kicker_label, pictogram,
+                     headline, fact):
+        """One supporting card: accent bar, kicker, plate, headline, fact."""
+        d = self.d
+        inner = card_x + 16
+        d.rectangle([card_x, 568, card_x + 468, 574], fill=accent)
+        d.rectangle([card_x, 574, card_x + 468, 936], fill=CARD,
+                    outline=INK, width=2)
+        d.rectangle([card_x, 568, card_x + 468, 574], fill=accent)
+        self.pill(inner, 584, kicker_label, accent)
+        d.rectangle([inner, 624, inner + 436, 756], fill=PLATE,
+                    outline=INK, width=2)
+        pictogram()
+        head = wrap_lines(self.fonts["support"], headline, 436, 2,
+                          "support headline")
+        self.text_block(inner, 770, head, "support", INK, 38)
+        fact_lines = wrap_lines(self.fonts["support_fact"], fact, 436, 2,
+                                "support fact line")
+        self.text_block(inner, 858, fact_lines, "support_fact", BODY, 27)
+
+    def footer(self):
+        d = self.d
+        d.rectangle([LEFT, 948, RIGHT, 950], fill=INK)
+        d.text((48, 970), "SOURCES: VERIFIED WIRE REPORTS \u00b7 3 DEC 2026",
+               font=self.fonts["footer"], fill=MUTED, anchor="lm")
+        d.text((976, 970), "NEWS-IMAGE-20261203", font=self.fonts["mono"],
+               fill=MUTED, anchor="rm")
+
+    def render(self):
+        self.header()
+        self.hero_story()
+        # Divider between hero and supporting rows.
+        self.d.rectangle([LEFT, 557, RIGHT, 559], fill=INK)
+        self.support_card(32, SLATE, "AFRICA \u00b7 MIGRATION",
+                          self.boat_on_waves,
+                          "224 feared dead off Mauritania",
+                          "395 aboard \u00b7 171 survived \u00b7 bound for "
+                          "the Canary Islands")
+        self.support_card(524, FOREST, "ASIA \u00b7 DIPLOMACY",
+                          self.beijing_gate,
+                          "Kim\u2019s state visit to China ends",
+                          "1\u20133 Dec \u00b7 first state visit in 44 years "
+                          "\u00b7 Beijing\u2013Tianjin")
+        # Vertical rule in the centre gutter between the two cards.
+        self.d.rectangle([511, 568, 513, 936], fill=INK)
+        self.footer()
+        return self.img
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "entry.png"
+    page = Page()
+    img = page.render()
+    if img.size != (SIZE, SIZE):
+        raise SystemExit("rendered image is not 1024x1024")
+    img.save(out, format="PNG", optimize=True, compress_level=9)
+    with open(out, "rb") as fh:
+        data = fh.read()
+    print("wrote %s: %d bytes sha256=%s"
+          % (out, len(data), hashlib.sha256(data).hexdigest()))
+    if len(data) > 1048576:
+        raise SystemExit("image over the 1 MiB limit")
+
+
+if __name__ == "__main__":
+    main()
