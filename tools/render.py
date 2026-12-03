@@ -147,10 +147,14 @@ class Page:
 
     # ------------------------------------------------------------- pictograms
     def hero_damaged_embassy(self):
-        """Damaged embassy facade with cracked windows + drone above.
+        """Damaged embassy facade, cracked windows, delta-wing drone.
 
         Plate x580..968, y184..524; the facade is the dominant silhouette
         (a drone attack that damaged a diplomatic building, not a treaty).
+        The Shahed exploded beside the building (~30 m away), so the
+        blast burst sits at ground level to the right of the facade and
+        the drone above angles its nose down toward that burst: one
+        strike, drawn as cause and effect.
         """
         d = self.d
         # Hard offset print shadow, then the facade block itself.
@@ -160,9 +164,12 @@ class Page:
         d.polygon([(640, 310), (908, 310), (774, 272)], fill=LIGHT,
                   outline=INK, width=4)
         d.rectangle([632, 306, 916, 314], fill=CRIMSON, outline=INK, width=3)
-        # Ochre blast burst at the pediment's right corner: the explosion
-        # beside the building.
-        d.polygon(star(892, 296, 24, 10), fill=OCHRE, outline=INK, width=2)
+        # Ochre blast burst at ground level beside the facade, with rays
+        # reaching toward the cracked panes on the building's right side.
+        d.polygon(star(938, 488, 22, 9), fill=OCHRE, outline=INK, width=2)
+        d.line([(920, 476), (894, 446)], fill=INK, width=3)
+        d.line([(918, 492), (892, 478)], fill=INK, width=3)
+        d.line([(924, 466), (898, 420)], fill=INK, width=3)
         # Windows: two rows of three, paper-dark with ink cracks. The
         # top-left and top-right panes are shattered; the rest are intact.
         windows = [(662, 330, 706, 372), (752, 330, 796, 372),
@@ -189,21 +196,22 @@ class Page:
         d.line([600, 500, 948, 500], fill=INK, width=3)
         d.polygon([(660, 500), (676, 500), (668, 488)], fill=INK)
         d.polygon([(860, 500), (878, 500), (869, 486)], fill=INK)
-        # Quadcopter drone above the facade: ink body, crimson rotor
-        # discs, ochre camera dot, thin landing legs.
-        d.line([716, 238, 736, 238], fill=INK, width=4)
-        d.line([812, 238, 832, 238], fill=INK, width=4)
-        d.ellipse([700, 232, 732, 244], fill=CRIMSON, outline=INK, width=2)
-        d.ellipse([816, 232, 848, 244], fill=CRIMSON, outline=INK, width=2)
-        d.rounded_rectangle([736, 228, 812, 252], radius=8, fill=INK)
-        d.ellipse([768, 236, 780, 248], fill=OCHRE, outline=LIGHT, width=2)
-        d.line([748, 252, 742, 264], fill=INK, width=3)
-        d.line([800, 252, 806, 264], fill=INK, width=3)
+        # Delta-wing Shahed silhouette above the facade: swept wing,
+        # wingtip fins, nose at the lower right angled down toward the
+        # ground-level burst beside the building.
+        d.polygon([(856, 285), (786, 241), (816, 207), (760, 227),
+                   (742, 233), (704, 203), (728, 251)], fill=INK)
+        d.line([(816, 207), (824, 193)], fill=INK, width=4)
+        d.line([(704, 203), (700, 188)], fill=INK, width=4)
+        d.ellipse([750, 228, 760, 238], fill=OCHRE)
 
     def boat_on_waves(self):
-        """Wooden migrant boat on swell + ochre lifebuoy.
+        """Open wooden migrant pirogue on swell + ochre lifebuoy.
 
-        Plate x48..484, y624..756 (left supporting card).
+        Plate x48..484, y624..756 (left supporting card). The real
+        vessels on this route are low motorised wooden pirogues, so the
+        boat is an open hull with plank seams, passenger heads above the
+        gunwale and an outboard motor on the stern: no mast, no sail.
         """
         d = self.d
         # Three swell rules across the plate.
@@ -211,13 +219,17 @@ class Page:
             pts = [(x, base + 5 * math.sin((x - 60) / 28.0))
                    for x in range(60, 473, 6)]
             d.line(pts, fill=INK, width=3, joint="curve")
-        # Hull, mast, sail, crimson pennant.
-        d.polygon([(150, 672), (300, 672), (282, 698), (168, 698)],
+        # Low open hull with plank seams.
+        d.polygon([(118, 676), (332, 676), (308, 702), (142, 702)],
                   fill=SLATE, outline=INK, width=4)
-        d.line([225, 672, 225, 640], fill=INK, width=4)
-        d.polygon([(225, 640), (225, 670), (264, 670)], fill=LIGHT,
-                  outline=INK, width=3)
-        d.polygon([(225, 640), (247, 646), (225, 652)], fill=CRIMSON)
+        d.line([(196, 678), (192, 700)], fill=INK, width=3)
+        d.line([(258, 678), (254, 700)], fill=INK, width=3)
+        # Passenger heads above the gunwale.
+        for hx in (168, 214, 260):
+            d.ellipse([hx - 6, 656, hx + 6, 668], fill=INK)
+        # Outboard motor on the stern.
+        d.rectangle([332, 658, 344, 684], fill=INK)
+        d.line([(338, 684), (338, 694)], fill=INK, width=4)
         # Lifebuoy, right side of the plate.
         bx, by = 402, 688
         d.ellipse([bx - 22, by - 22, bx + 22, by + 22], outline=INK, width=3)
@@ -260,7 +272,7 @@ class Page:
         d.rectangle([LEFT, 104, RIGHT, 142], fill=INK)
         d.text((48, 123), "THURSDAY, 3 DECEMBER 2026",
                font=self.fonts["date"], fill=LIGHT, anchor="lm")
-        d.text((976, 123), "3 STORIES \u00b7 WORLD DIGEST",
+        d.text((976, 123), "EUROPE \u00b7 AFRICA \u00b7 ASIA",
                font=self.fonts["date_sub"], fill=PLATE, anchor="rm")
         d.rectangle([LEFT, 142, RIGHT, 144], fill=INK)
 
@@ -270,14 +282,16 @@ class Page:
         d.rectangle([LEFT, 160, 40, 548], fill=CRIMSON)
         self.pill(60, 184, "EUROPE \u00b7 WAR", CRIMSON)
         lines = wrap_lines(self.fonts["hero"],
-                           "Drone attack damages German embassy in Kyiv",
+                           "Russian drone attack damages German embassy "
+                           "in Kyiv",
                            496, 3, "hero headline")
         self.text_block(60, 228, lines, "hero", INK, 52)
         d.rectangle([60, 398, 148, 400], fill=CRIMSON)
         fact = wrap_lines(
             self.fonts["hero_fact"],
-            "At least 8 killed in Kyiv, at least 24 across Ukraine, "
-            "2 Dec. Staff unhurt; Berlin vows support.",
+            "2 Dec \u00b7 At least 8 killed in Kyiv, at least 24 across "
+            "Ukraine \u00b7 Staff unhurt \u00b7 Berlin vows continued "
+            "support for Ukraine",
             496, 3, "hero fact line")
         self.text_block(60, 414, fact, "hero_fact", BODY, 31)
         d.rectangle([580, 184, 968, 524], fill=PLATE, outline=INK, width=2)
@@ -306,10 +320,11 @@ class Page:
     def footer(self):
         d = self.d
         d.rectangle([LEFT, 948, RIGHT, 950], fill=INK)
-        d.text((48, 970), "SOURCES: CITED REPORTS \u00b7 3 DEC 2026",
+        d.text((48, 970), "SOURCES: BBC \u00b7 REUTERS \u00b7 IOM \u00b7 DW "
+               "\u00b7 NPR \u00b7 CSIS \u00b7 JOONGANG",
                font=self.fonts["footer"], fill=MUTED, anchor="lm")
-        d.text((976, 970), "NEWS-IMAGE-20261203", font=self.fonts["mono"],
-               fill=MUTED, anchor="rm")
+        d.text((976, 970), "WORLD BRIEF \u00b7 3 DEC 2026",
+               font=self.fonts["mono"], fill=MUTED, anchor="rm")
 
     def render(self):
         self.header()
@@ -318,14 +333,14 @@ class Page:
         self.d.rectangle([LEFT, 557, RIGHT, 559], fill=INK)
         self.support_card(32, SLATE, "AFRICA \u00b7 MIGRATION",
                           self.boat_on_waves,
-                          "224 feared dead off Mauritania",
-                          "100+ feared dead (IOM) \u00b7 224, official "
-                          "says \u00b7 3 Dec update")
+                          "Migrant boat tragedy off Mauritania",
+                          "IOM: 100+ feared dead \u00b7 Senegal town "
+                          "official says 224+ \u00b7 toll disputed")
         self.support_card(524, FOREST, "ASIA \u00b7 DIPLOMACY",
                           self.beijing_gate,
-                          "Kim enters final day of China visit",
-                          "3 Dec \u00b7 first NK state visit in 44 yrs "
-                          "(since 1982)")
+                          "Kim Jong Un in final day of China state visit",
+                          "1\u20133 Dec \u00b7 first full NK state visit "
+                          "to China since 1982 \u00b7 his 7th China trip")
         # Vertical rule in the centre gutter between the two cards.
         self.d.rectangle([511, 568, 513, 936], fill=INK)
         self.footer()
