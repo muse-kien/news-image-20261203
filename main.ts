@@ -2,10 +2,13 @@
 //
 // The entry image is pre-rendered and shipped in this repository as
 // entry.png. It was drawn by tools/render.py in the same session that
-// built this entry: a broadsheet front page for Thursday 3 December 2026
-// (Kyiv drone attack damages the German embassy, Mauritania boat disaster
-// with a disputed toll, Kim Jong Un's final day of his state visit to
-// China).
+// built this entry (v6): a broadsheet front page for Thursday 3 December
+// 2026 with three verified stories — hero: Iran's Revolutionary Guards
+// say an oil tanker hit a sea mine and burned in the Strait of Hormuz;
+// Kyiv: a Russian strike hits a shopping centre in Obolon (4+ killed)
+// and Berlin summons Russia's ambassador over the German embassy
+// damaged in the 2 December wave; Beijing: Kim Jong Un ends his China
+// state visit, departing via Tianjin, as Xi pledges steadfast support.
 //
 // This program copies entry.png to $MAKEFUN_OUTPUT_DIR/entry.png and, before
 // writing, re-validates the file itself: PNG signature, every chunk's CRC,
@@ -131,7 +134,7 @@ function main(): void {
   const data = readFileSync(sourcePath);
   const report = new PngGate(data).validate();
 
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR?.trim() || "/output";
   mkdirSync(outDir, { recursive: true });
   const target = join(outDir, "entry.png");
   writeFileSync(target, data);

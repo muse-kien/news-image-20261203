@@ -12,17 +12,18 @@ each anchored to an event or first report of 3 December itself:
   2. Kyiv — a Russian strike hit a shopping centre in Obolon on the
      morning of 3 Dec, killing at least four (mayor Klitschko, via
      BBC); Berlin summoned Russia's ambassador the same day over the
-     German embassy damaged in the 2 Dec wave (25 killed across
-     Ukraine that day).
+     German embassy damaged in the 2 Dec wave (21-25 killed across
+     Ukraine that day; reports vary).
   3. China — Kim Jong Un ends his state visit on 3 Dec, departing
      after a Tianjin stop; Xi pledged "steadfast support" during the
-     visit (1-3 Dec, first state visit by a North Korean leader to
-     China in 44 years, since Kim Il Sung in 1982).
+     visit (1-3 Dec).
 
 Every pictogram is flat vector geometry drawn by this script: no photos,
-no clip art, no copied artwork. Output is deterministic by construction:
+no clip art, no copied artwork. Output is deterministic for this build:
 fixed coordinates, fixed system fonts, no randomness, no clock, no
-timestamps embedded in the PNG. The graded program (main.ts) only copies
+timestamps embedded in the PNG (re-renders were verified byte-identical
+on this machine; other machines' Pillow/FreeType versions may render
+glyphs differently). The graded program (main.ts) only copies
 the PNG this script writes; it never runs this script.
 
 Usage: python3 tools/render.py [output-path]   (default: entry.png)
@@ -32,7 +33,7 @@ import hashlib
 import math
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # ------------------------------------------------------------------ palette
 # Newsprint ground, deep charcoal ink, one muted spot accent per story.
@@ -56,6 +57,7 @@ LEFT, RIGHT = 32, 992       # active frame, 960 px wide
 # --------------------------------------------------------------------- fonts
 # Offline system fonts (Liberation family); glyph widths are therefore
 # identical on any machine that renders this image.
+# Rendered + verified with Pillow 10.2.0 / FreeType 2.13.2 (this machine).
 SERIF = "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
 SANS_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
@@ -150,75 +152,86 @@ class Page:
 
     # ------------------------------------------------------------- pictograms
     def hero_tanker(self):
-        """Oil tanker on fire in the strait, sea mine at the waterline.
+        """Oil tanker on fire in the strait, blast at the bow waterline.
 
         Plate x580..968, y184..524; the tanker is the dominant
         silhouette: ink hull, paper superstructure at the stern, three
         deck tank domes, and at the bow an ochre blast burst with a
-        crimson flame tongue and a smoke plume rising from it. The
-        spiked mine floats in the water just off the bow: the cause,
-        drawn next to its effect.
+        crimson flame tongue rising from it and a smoke plume above.
+        The whole tanker group sits 24 px lower than the first draft
+        so the hull bottom (y492) meets the top swell rule: the hull
+        no longer hovers above the water. The blast sits where the
+        mine struck, at the bow waterline, so no intact mine is drawn.
         """
         d = self.d
-        # Smoke plume: five paper puffs, each overlapping the next so
-        # the outlines merge into one column rising from the flame.
-        d.ellipse([856, 196, 912, 252], fill=LIGHT, outline=INK, width=3)
-        d.ellipse([850, 236, 898, 284], fill=LIGHT, outline=INK, width=3)
-        d.ellipse([858, 270, 900, 314], fill=LIGHT, outline=INK, width=3)
-        d.ellipse([868, 302, 904, 340], fill=LIGHT, outline=INK, width=3)
-        d.ellipse([880, 330, 908, 358], fill=LIGHT, outline=INK, width=3)
+        # The tanker group is lowered by DY so the hull bottom meets
+        # the top swell (468 -> 492); every tanker y-coordinate below
+        # is written as its original value + DY. Dome bboxes are the
+        # corrected [cx-16, 408, cx+16, 440] (dome base on the deck
+        # strip, no plate band under the domes) + DY.
+        DY = 24
+        # Smoke plume: one column of overlapping paper puffs, filled
+        # first and outlined once around the union silhouette (a
+        # per-puff outline would ring every puff); the lowest puff
+        # overlaps the flame tongue, so there is no gap.
+        puffs = [(856, 196, 912, 252), (850, 236, 898, 284),
+                 (858, 270, 900, 314), (868, 302, 904, 340),
+                 (880, 330, 908, 358), (874, 352, 906, 388),
+                 (880, 382, 908, 414), (886, 408, 910, 436)]
+        mask = Image.new("L", (SIZE, SIZE), 0)
+        md = ImageDraw.Draw(mask)
+        for puff in puffs:
+            md.ellipse(puff, fill=255)
+        halo = mask.filter(ImageFilter.MaxFilter(7))
+        self.img.paste(Image.new("RGB", (SIZE, SIZE), INK), (0, 0), halo)
+        self.img.paste(Image.new("RGB", (SIZE, SIZE), LIGHT), (0, 0), mask)
         # Two swell rules across the lower plate.
         for base in (492, 508):
             pts = [(x, base + 4 * math.sin((x - 600) / 30.0))
                    for x in range(600, 949, 6)]
             d.line(pts, fill=INK, width=3, joint="curve")
         # Hull: long trapezoid, ink, with a paper deck strip on top.
-        d.polygon([(616, 432), (940, 432), (916, 468), (644, 468)],
+        d.polygon([(616, 432 + DY), (940, 432 + DY), (916, 468 + DY),
+                   (644, 468 + DY)],
                   fill=INK)
-        d.rectangle([616, 424, 940, 432], fill=LIGHT, outline=INK, width=3)
+        d.rectangle([616, 424 + DY, 940, 432 + DY], fill=LIGHT,
+                    outline=INK, width=3)
         # Stern superstructure block + window slit + crimson funnel.
-        d.rectangle([632, 384, 684, 424], fill=LIGHT, outline=INK, width=4)
-        d.rectangle([644, 394, 672, 404], fill=PLATE, outline=INK, width=2)
-        d.rectangle([690, 392, 704, 424], fill=CRIMSON, outline=INK,
-                    width=3)
+        d.rectangle([632, 384 + DY, 684, 424 + DY], fill=LIGHT,
+                    outline=INK, width=4)
+        d.rectangle([644, 394 + DY, 672, 404 + DY], fill=PLATE,
+                    outline=INK, width=2)
+        d.rectangle([690, 392 + DY, 704, 424 + DY], fill=CRIMSON,
+                    outline=INK, width=3)
         # Three deck tank domes (semicircles) along the deck.
         for cx in (736, 788, 836):
-            d.pieslice([cx - 16, 392, cx + 16, 424], start=180, end=360,
-                       fill=LIGHT)
-            d.arc([cx - 16, 392, cx + 16, 424], start=180, end=360,
-                  fill=INK, width=3)
-            d.line([cx - 16, 424, cx + 16, 424], fill=INK, width=3)
+            d.pieslice([cx - 16, 408 + DY, cx + 16, 440 + DY],
+                       start=180, end=360, fill=LIGHT)
+            d.arc([cx - 16, 408 + DY, cx + 16, 440 + DY],
+                  start=180, end=360, fill=INK, width=3)
+            d.line([cx - 16, 424 + DY, cx + 16, 424 + DY], fill=INK,
+                   width=3)
         # Bow mast.
-        d.line([(932, 424), (932, 388)], fill=INK, width=4)
-        d.line([(920, 396), (944, 396)], fill=INK, width=3)
-        # Blast burst + flame tongue at the bow, at deck level.
-        d.polygon(star(896, 402, 30, 13), fill=OCHRE, outline=INK, width=2)
-        d.polygon([(882, 428), (896, 376), (910, 428)], fill=CRIMSON,
+        d.line([(932, 424 + DY), (932, 388 + DY)], fill=INK, width=4)
+        d.line([(920, 396 + DY), (944, 396 + DY)], fill=INK, width=3)
+        # Blast burst + flame tongue at the bow waterline, where the
+        # mine struck: the star sits on the swell and the flame rises
+        # from it up past the deck into the smoke column.
+        d.polygon(star(900, 480, 28, 12), fill=OCHRE, outline=INK,
+                  width=2)
+        d.polygon([(884, 492), (900, 428), (916, 492)], fill=CRIMSON,
                   outline=INK, width=2)
-        # Sea mine in the water off the bow: spiked ink-ringed circle.
-        mx, my = 884, 486
-        for k in range(8):
-            ang = math.radians(k * 45.0)
-            d.line([(mx, my), (mx + 20 * math.cos(ang),
-                               my + 20 * math.sin(ang))],
-                   fill=INK, width=3)
-        d.ellipse([mx - 12, my - 12, mx + 12, my + 12], fill=LIGHT,
-                  outline=INK, width=3)
-        d.ellipse([mx - 3, my - 3, mx + 3, my + 3], fill=INK)
 
     def kyiv_mall(self):
-        """Wide shopping-centre block, roof struck, small drone above.
+        """Wide shopping-centre block, roof struck.
 
         Plate x48..484, y624..756 (left supporting card). BBC reported
         the roof of the Obolon shopping centre was hit, so the ochre
         burst sits on the roofline; below it a row of storefronts, one
-        pane cracked, and the delta-wing drone that delivered it.
+        pane cracked. No weapon is drawn: the strike's delivery
+        mechanism is unconfirmed in the cited reports.
         """
         d = self.d
-        # Delta-wing drone silhouette, small, above the left roofline.
-        d.polygon([(150, 638), (198, 650), (162, 660), (138, 652)],
-                  fill=INK)
-        d.ellipse([168, 646, 176, 654], fill=OCHRE)
         # Roof band in the card accent, then the main block.
         d.rectangle([80, 668, 452, 684], fill=SLATE, outline=INK, width=3)
         d.rectangle([88, 684, 444, 738], fill=LIGHT, outline=INK, width=4)
@@ -254,8 +267,10 @@ class Page:
         # Three arched doorways in paper white.
         for ax in (690, 745, 800):
             d.rectangle([ax, 700, ax + 26, 736], fill=LIGHT)
-            d.pieslice([ax, 674, ax + 26, 700], start=180, end=360, fill=LIGHT)
-            d.arc([ax, 674, ax + 26, 700], start=180, end=360, fill=INK, width=2)
+            d.pieslice([ax, 687, ax + 26, 713], start=180, end=360,
+                       fill=LIGHT)
+            d.arc([ax, 687, ax + 26, 713], start=180, end=360, fill=INK,
+                  width=2)
             d.line([ax, 700, ax, 736], fill=INK, width=2)
             d.line([ax + 26, 700, ax + 26, 736], fill=INK, width=2)
         # Ochre star emblem centred on the lower roof tier.
@@ -283,8 +298,8 @@ class Page:
         d.rectangle([LEFT, 160, 40, 548], fill=CRIMSON)
         self.pill(60, 184, "MIDDLE EAST \u00b7 ENERGY", CRIMSON)
         lines = wrap_lines(self.fonts["hero"],
-                           "Tanker hits sea mine and burns in Strait "
-                           "of Hormuz",
+                           "Iran's Guards: tanker hit mine and burned "
+                           "in Hormuz",
                            496, 3, "hero headline")
         self.text_block(60, 228, lines, "hero", INK, 52)
         d.rectangle([60, 398, 148, 400], fill=CRIMSON)
@@ -321,8 +336,8 @@ class Page:
     def footer(self):
         d = self.d
         d.rectangle([LEFT, 948, RIGHT, 950], fill=INK)
-        d.text((48, 970), "SOURCES: REUTERS \u00b7 BBC \u00b7 AFP \u00b7 NPR "
-               "\u00b7 CSIS \u00b7 JOONGANG \u00b7 XINHUA",
+        d.text((48, 970), "SOURCES: REUTERS \u00b7 BBC \u00b7 XINHUA \u00b7 KCNA "
+               "\u00b7 JOONGANG",
                font=self.fonts["footer"], fill=MUTED, anchor="lm")
         d.text((976, 970), "WORLD BRIEF \u00b7 3 DEC 2026",
                font=self.fonts["mono"], fill=MUTED, anchor="rm")
@@ -336,13 +351,13 @@ class Page:
                           self.kyiv_mall,
                           "Russian strike hits Kyiv shopping centre",
                           "3 Dec \u00b7 Mall strike kills 4+ \u00b7 Berlin "
-                          "summons Russia's envoy \u00b7 Embassy hit 2 Dec")
+                          "summons Russia's envoy over the German "
+                          "embassy")
         self.support_card(524, FOREST, "ASIA \u00b7 DIPLOMACY",
                           self.beijing_gate,
                           "Kim Jong Un ends China state visit",
-                          "3 Dec \u00b7 Departs via Tianjin \u00b7 First "
-                          "NK state visit since 1982 \u00b7 Xi pledges "
-                          "support")
+                          "3 Dec \u00b7 Departs via Tianjin \u00b7 Xi "
+                          "pledges 'steadfast support'")
         # Vertical rule in the centre gutter between the two cards.
         self.d.rectangle([511, 568, 513, 936], fill=INK)
         self.footer()
