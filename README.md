@@ -19,12 +19,10 @@ report of 3 December itself:
   a shopping centre in Kyiv's Obolon district on the morning of 3 Dec,
   killing at least four (mayor Klitschko, via BBC); Berlin summoned
   Russia's ambassador the same day over the German embassy damaged in
-  the 2 Dec wave, in which 25 were killed across Ukraine.
+  the 2 Dec wave, in which 21–25 were killed across Ukraine.
   (BBC News, 3 Dec)
 - **Kim Jong Un ends China state visit** — Kim departed on 3 Dec after
-  a Tianjin stop, closing the 1–3 Dec visit, the first full state visit
-  by a North Korean leader to China in 44 years (since Kim Il Sung in
-  1982); Xi pledged "steadfast support" during the visit.
+  a Tianjin stop, closing the 1–3 Dec visit; Xi pledged "steadfast support" during the visit.
   (Xinhua, KCNA, NPR, CSIS, Korea JoongAng Daily)
 
 Every figure on the image comes from those cited reports; nothing is
